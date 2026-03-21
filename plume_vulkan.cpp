@@ -19,11 +19,11 @@
 #include <SDL_syswm.h>
 #endif
 
-#if defined(__ANDROID__) && defined(BANJO_ENABLE_ANDROID_TRACE_LOGS)
+#if defined(__ANDROID__) && defined(RECOMP_ENABLE_ANDROID_TRACE_LOGS)
 #include <android/log.h>
-#define BANJO_ANDROID_LOG(...) __android_log_print(ANDROID_LOG_INFO, "BanjoRecomp", __VA_ARGS__)
+#define PLUME_ANDROID_LOG(...) __android_log_print(ANDROID_LOG_INFO, "PlumeVK", __VA_ARGS__)
 #else
-#define BANJO_ANDROID_LOG(...) ((void)0)
+#define PLUME_ANDROID_LOG(...) ((void)0)
 #endif
 
 #if DLSS_ENABLED
@@ -2010,7 +2010,7 @@ namespace plume {
         }
 
         if (imageView == VK_NULL_HANDLE) {
-            BANJO_ANDROID_LOG("Skipping descriptor update for missing image view (descriptor=%u)", descriptorIndex);
+            PLUME_ANDROID_LOG("Skipping descriptor update for missing image view (descriptor=%u)", descriptorIndex);
             return;
         }
 
@@ -2314,13 +2314,13 @@ namespace plume {
 #else
         if ((res != VK_SUCCESS) && (res != VK_SUBOPTIMAL_KHR)) {
 #endif
-            BANJO_ANDROID_LOG("Vulkan present failed: res=0x%X textureIndex=%u", res, textureIndex);
+            PLUME_ANDROID_LOG("Vulkan present failed: res=0x%X textureIndex=%u", res, textureIndex);
             return false;
         }
 
         static bool logged_present_success = false;
         if (!logged_present_success) {
-            BANJO_ANDROID_LOG("Vulkan present succeeded: textureIndex=%u waitSemaphores=%u", textureIndex, waitSemaphoreCount);
+            PLUME_ANDROID_LOG("Vulkan present succeeded: textureIndex=%u waitSemaphores=%u", textureIndex, waitSemaphoreCount);
             logged_present_success = true;
         }
         return true;
@@ -2340,7 +2340,7 @@ namespace plume {
 
         // Don't recreate the swap chain at all if the window doesn't have a valid size.
         if ((width == 0) || (height == 0)) {
-            BANJO_ANDROID_LOG("Vulkan resize deferred for zero-sized window");
+            PLUME_ANDROID_LOG("Vulkan resize deferred for zero-sized window");
             return false;
         }
 
@@ -2391,7 +2391,7 @@ namespace plume {
         createInfo.clipped = VK_TRUE;
         createInfo.oldSwapchain = vk;
 
-        BANJO_ANDROID_LOG("Vulkan resize creating swapchain %ux%u usage=0x%X supportedUsage=0x%X currentExtent=%ux%u currentTransform=0x%X supportedTransforms=0x%X preTransform=0x%X",
+        PLUME_ANDROID_LOG("Vulkan resize creating swapchain %ux%u usage=0x%X supportedUsage=0x%X currentExtent=%ux%u currentTransform=0x%X supportedTransforms=0x%X preTransform=0x%X",
             width, height, uint32_t(swapchainUsage), uint32_t(surfaceCapabilities.supportedUsageFlags),
             surfaceCapabilities.currentExtent.width, surfaceCapabilities.currentExtent.height,
             uint32_t(surfaceCapabilities.currentTransform), uint32_t(surfaceCapabilities.supportedTransforms),
@@ -2399,7 +2399,7 @@ namespace plume {
 
         VkResult res = vkCreateSwapchainKHR(commandQueue->device->vk, &createInfo, nullptr, &vk);
         if (res != VK_SUCCESS) {
-            BANJO_ANDROID_LOG("vkCreateSwapchainKHR failed with error code 0x%X", res);
+            PLUME_ANDROID_LOG("vkCreateSwapchainKHR failed with error code 0x%X", res);
             fprintf(stderr, "vkCreateSwapchainKHR failed with error code 0x%X.\n", res);
             return false;
         }
@@ -2417,7 +2417,7 @@ namespace plume {
         uint32_t retrievedImageCount = 0;
         vkGetSwapchainImagesKHR(commandQueue->device->vk, vk, &retrievedImageCount, nullptr);
         if (retrievedImageCount < desc.textureCount) {
-            BANJO_ANDROID_LOG("Swapchain image count %u smaller than requested texture count %u", retrievedImageCount, desc.textureCount);
+            PLUME_ANDROID_LOG("Swapchain image count %u smaller than requested texture count %u", retrievedImageCount, desc.textureCount);
             releaseSwapChain();
             fprintf(stderr, "Image count differs from the texture count.\n");
             return false;
@@ -2428,7 +2428,7 @@ namespace plume {
         std::vector<VkImage> images(desc.textureCount);
         res = vkGetSwapchainImagesKHR(commandQueue->device->vk, vk, &desc.textureCount, images.data());
         if (res != VK_SUCCESS) {
-            BANJO_ANDROID_LOG("vkGetSwapchainImagesKHR failed with error code 0x%X", res);
+            PLUME_ANDROID_LOG("vkGetSwapchainImagesKHR failed with error code 0x%X", res);
             releaseSwapChain();
             fprintf(stderr, "vkGetSwapchainImagesKHR failed with error code 0x%X.\n", res);
             return false;
@@ -2451,7 +2451,7 @@ namespace plume {
             textures[i].createImageView(pickedSurfaceFormat.format);
         }
 
-        BANJO_ANDROID_LOG("Vulkan resize succeeded with %u swapchain images", desc.textureCount);
+        PLUME_ANDROID_LOG("Vulkan resize succeeded with %u swapchain images", desc.textureCount);
         return true;
     }
 
@@ -2557,13 +2557,13 @@ namespace plume {
         VulkanCommandSemaphore *interfaceSemaphore = static_cast<VulkanCommandSemaphore *>(signalSemaphore);
         VkResult res = vkAcquireNextImageKHR(commandQueue->device->vk, vk, UINT64_MAX, interfaceSemaphore->vk, VK_NULL_HANDLE, textureIndex);
         if ((res != VK_SUCCESS) && (res != VK_SUBOPTIMAL_KHR)) {
-            BANJO_ANDROID_LOG("Vulkan acquire failed: res=0x%X", res);
+            PLUME_ANDROID_LOG("Vulkan acquire failed: res=0x%X", res);
             return false;
         }
 
         static bool logged_acquire_success = false;
         if (!logged_acquire_success) {
-            BANJO_ANDROID_LOG("Vulkan acquire succeeded: imageIndex=%u", *textureIndex);
+            PLUME_ANDROID_LOG("Vulkan acquire succeeded: imageIndex=%u", *textureIndex);
             logged_acquire_success = true;
         }
         return true;
