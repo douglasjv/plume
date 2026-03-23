@@ -2306,6 +2306,13 @@ namespace plume {
             res = vkQueuePresentKHR(commandQueue->queue->vk, &presentInfo);
         }
 
+#if defined(__ANDROID__)
+        if ((res == VK_ERROR_OUT_OF_DATE_KHR) || (res == VK_ERROR_SURFACE_LOST_KHR)) {
+            PLUME_ANDROID_LOG("Vulkan present requested resize: res=0x%X textureIndex=%u", res, textureIndex);
+            return false;
+        }
+#endif
+
 #if defined(__APPLE__)
         // Under MoltenVK, VK_SUBOPTIMAL_KHR does not result in a valid state for rendering. We intentionally
         // only check for this error during present to avoid having to synchronize manually against the semaphore
@@ -2346,6 +2353,34 @@ namespace plume {
 
         // Destroy any image view references to the current swap chain.
         releaseImageViews();
+
+#if defined(__ANDROID__) && defined(PLUME_SDL_VULKAN_ENABLED)
+        VulkanInterface *renderInterface = commandQueue->device->renderInterface;
+        releaseSwapChain();
+        if (surface != VK_NULL_HANDLE) {
+            vkDestroySurfaceKHR(renderInterface->instance, surface, nullptr);
+            surface = VK_NULL_HANDLE;
+        }
+
+        SDL_bool sdlRes = SDL_Vulkan_CreateSurface(desc.renderWindow, renderInterface->instance, &surface);
+        if (sdlRes == SDL_FALSE) {
+            PLUME_ANDROID_LOG("SDL_Vulkan_CreateSurface failed during resize: %s", SDL_GetError());
+            fprintf(stderr, "SDL_Vulkan_CreateSurface failed with error %s.\n", SDL_GetError());
+            return false;
+        }
+
+        VkBool32 presentSupported = false;
+        VkResult presentSupportRes = vkGetPhysicalDeviceSurfaceSupportKHR(commandQueue->device->physicalDevice, commandQueue->familyIndex, surface, &presentSupported);
+        if (presentSupportRes != VK_SUCCESS) {
+            fprintf(stderr, "vkGetPhysicalDeviceSurfaceSupportKHR failed with error code 0x%X.\n", presentSupportRes);
+            return false;
+        }
+
+        if (!presentSupported) {
+            fprintf(stderr, "Command queue does not support present.\n");
+            return false;
+        }
+#endif
 
         // We don't actually need to query the surface capabilities but the validation layer seems to cache the valid extents from this call.
         VkSurfaceCapabilitiesKHR surfaceCapabilities = {};
@@ -2528,10 +2563,6 @@ namespace plume {
             dstWidth = ANativeWindow_getWidth(wmInfo.info.android.window);
             dstHeight = ANativeWindow_getHeight(wmInfo.info.android.window);
         }
-
-        if ((dstWidth == 0) || (dstHeight == 0)) {
-            SDL_GetWindowSizeInPixels(desc.renderWindow, reinterpret_cast<int *>(&dstWidth), reinterpret_cast<int *>(&dstHeight));
-        }
 #   elif defined(PLUME_SDL_VULKAN_ENABLED)
         SDL_GetWindowSizeInPixels(desc.renderWindow, (int *)(&dstWidth), (int *)(&dstHeight));
 #   elif defined(__ANDROID__)
@@ -2556,6 +2587,12 @@ namespace plume {
 
         VulkanCommandSemaphore *interfaceSemaphore = static_cast<VulkanCommandSemaphore *>(signalSemaphore);
         VkResult res = vkAcquireNextImageKHR(commandQueue->device->vk, vk, UINT64_MAX, interfaceSemaphore->vk, VK_NULL_HANDLE, textureIndex);
+#if defined(__ANDROID__)
+        if ((res == VK_ERROR_OUT_OF_DATE_KHR) || (res == VK_ERROR_SURFACE_LOST_KHR)) {
+            PLUME_ANDROID_LOG("Vulkan acquire requested resize: res=0x%X", res);
+            return false;
+        }
+#endif
         if ((res != VK_SUCCESS) && (res != VK_SUBOPTIMAL_KHR)) {
             PLUME_ANDROID_LOG("Vulkan acquire failed: res=0x%X", res);
             return false;
